@@ -5,6 +5,11 @@ local QUADRANT_LABELS = { "Top left", "Top right", "Bottom left", "Bottom right"
 local WIDTH, BUFF_TOP, BUFF_ROW = 340, 259, 76
 local LAYERS = { {"base", "Base"}, {"shift", "Shift"}, {"ctrl", "Ctrl"}, {"ctrlshift", "Shift+Ctrl"} }
 local LAYER_NAMES = { base = "Base", shift = "Shift", ctrl = "Ctrl", ctrlshift = "Shift+Ctrl" }
+local PREVIEW_STYLES = {
+    {"healthbar", "Inside health bar"},
+    {"strip", "High-contrast strip"},
+    {"replace", "Replace history on hover"},
+}
 
 local function label(parent, text, x, y, template)
     local result = parent:CreateFontString(nil, "OVERLAY", template or "GameFontNormal")
@@ -68,6 +73,74 @@ local function choice(parent, text, width, click)
     button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     button:SetScript("OnClick", click)
     return button
+end
+
+function Settings:SetHoverPreviewStyle(style)
+    if ns.InCombat() then
+        local reason = "Change healing preview after combat ends."
+        if self.frame then self.frame.note:SetText(reason) end
+        return false, reason
+    end
+    local prediction = ns.HoverPrediction
+    local ok, reason = false, "Healing preview is unavailable."
+    if prediction and prediction.SetStyle then ok, reason = prediction:SetStyle(style) end
+    if ok then self:Refresh()
+    elseif self.frame then self.frame.note:SetText(reason or "Unable to change healing preview.") end
+    return ok, reason
+end
+
+local function previewSelector(frame)
+    local selector = CreateFrame("Button", nil, frame, "BackdropTemplate")
+    selector:SetSize(207, 24)
+    ns.SetBackdrop(selector, {0.035, 0.03, 0.025, 1}, {0.4, 0.35, 0.25, 1})
+    selector.title = label(selector, "", 8, -7, "GameFontHighlightSmall")
+    selector.title:SetWidth(175)
+    selector.title:SetJustifyH("LEFT")
+    selector.title:SetWordWrap(false)
+    selector.arrow = selector:CreateTexture(nil, "ARTWORK")
+    selector.arrow:SetSize(24, 24)
+    selector.arrow:SetPoint("RIGHT", -2, 0)
+    local menu = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    menu:SetSize(240, 81)
+    menu:SetPoint("TOPRIGHT", selector, "BOTTOMRIGHT", 0, -2)
+    menu:SetFrameLevel(frame:GetFrameLevel() + 10)
+    ns.SetBackdrop(menu, {0.035, 0.03, 0.025, 1}, {0.6, 0.5, 0.3, 1})
+    local function paint(pressed)
+        selector.arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-Scroll"
+            .. (menu:IsShown() and "Up" or "Down") .. (pressed and "-Down" or "-Up"))
+        local active = selector.hovered or menu:IsShown()
+        selector:SetBackdropBorderColor(active and 0.9 or 0.4, active and 0.72 or 0.35, active and 0.38 or 0.25, 1)
+    end
+    selector:SetScript("OnEnter", function() selector.hovered = true; paint() end)
+    selector:SetScript("OnLeave", function() selector.hovered = false; paint() end)
+    selector:SetScript("OnMouseDown", function(_, button) if button == "LeftButton" then paint(true) end end)
+    selector:SetScript("OnMouseUp", function() paint() end)
+    menu:SetScript("OnHide", function() paint() end)
+    selector:SetScript("OnClick", function()
+        if ns.InCombat() then Settings:SetHoverPreviewStyle(); return end
+        frame.menu:Hide()
+        menu:SetShown(not menu:IsShown()); paint()
+    end)
+    frame.previewOptions = {}
+    for index, entry in ipairs(PREVIEW_STYLES) do
+        local id = entry[1]
+        local option = CreateFrame("Button", nil, menu)
+        option:SetSize(226, 23)
+        option:SetPoint("TOPLEFT", 7, -6 - (index - 1) * 23)
+        option:SetNormalFontObject("GameFontHighlightSmall")
+        option:SetText(entry[2])
+        local text = option:GetFontString()
+        text:ClearAllPoints(); text:SetPoint("LEFT", 20, 0)
+        text:SetWidth(200); text:SetJustifyH("LEFT")
+        option.check = option:CreateTexture(nil, "ARTWORK")
+        option.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+        option.check:SetSize(18, 18); option.check:SetPoint("LEFT", 0, 0)
+        option:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        option:SetScript("OnClick", function() menu:Hide(); Settings:SetHoverPreviewStyle(id) end)
+        frame.previewOptions[id] = option
+    end
+    menu:Hide(); paint()
+    frame.previewSelector, frame.previewMenu = selector, menu
 end
 
 local function paintChoice(button, selected, locked)
@@ -382,6 +455,7 @@ function Settings:Create()
     menu:Hide()
     menu:SetScript("OnHide", function() paintSelector() end)
     selector:SetScript("OnClick", function()
+        if frame.previewMenu then frame.previewMenu:Hide() end
         local opening = not menu:IsShown()
         if opening then self.menuPage = nil end
         self:RefreshMenu()
@@ -389,7 +463,7 @@ function Settings:Create()
         paintSelector()
     end)
     paintSelector()
-    frame:SetScript("OnHide", function() menu:Hide(); if self.dialog then self.dialog:Hide() end; GameTooltip:Hide() end)
+    frame:SetScript("OnHide", function() menu:Hide(); if frame.previewMenu then frame.previewMenu:Hide() end; if self.dialog then self.dialog:Hide() end; GameTooltip:Hide() end)
 
     label(frame, "Healing abilities", 17, -80, "GameFontNormal")
     frame.layerTabs = {}
@@ -417,7 +491,7 @@ function Settings:Create()
         control:SetPoint("TOPLEFT", 132 + (index - 1) * 96, -331)
         control:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(id == "buttons" and "Four full square spell buttons on hover. Cleanse arcs sit farther out to keep the corners clear." or "Four sections inside the circular portrait, with compact cleanse arcs around its right edge.")
+            GameTooltip:SetText(id == "buttons" and "A square portrait with four full square spell buttons on hover. L-shaped cleanse controls wrap its right edge with a clear gap." or "Four sections inside the circular portrait, with compact cleanse arcs around its right edge.")
             if ns.InCombat() then GameTooltip:AddLine("Change after combat ends.", 1, 0.3, 0.3) end
             GameTooltip:Show()
         end)
@@ -432,6 +506,8 @@ function Settings:Create()
     frame.historyTotalLabel = label(frame, "Total (sec)", 227, -395, "GameFontHighlightSmall")
     frame.historyStep = historyInput(frame, "step")
     frame.historyTotal = historyInput(frame, "total")
+    frame.previewLabel = label(frame, "Heal preview", 17, -447, "GameFontHighlightSmall")
+    previewSelector(frame)
     frame.note = label(frame, "", 17, -363, "GameFontHighlightSmall")
     frame.note:SetWidth(WIDTH - 34)
     frame.note:SetJustifyH("LEFT")
@@ -458,6 +534,14 @@ function Settings:Refresh()
     for id, tab in pairs(frame.layerTabs) do paintChoice(tab, id == self.healLayer, false) end
     local db = ns.db or ns.Profiles.db
     local style = db and db.controlStyle or "buttons"
+    local preview = db and db.hoverPreviewStyle or "healthbar"
+    for _, entry in ipairs(PREVIEW_STYLES) do
+        local selected = preview == entry[1]
+        frame.previewOptions[entry[1]].check:SetShown(selected)
+        if selected then frame.previewSelector.title:SetText(entry[2]) end
+    end
+    frame.previewSelector:SetAlpha(locked and 0.55 or 1)
+    if locked then frame.previewMenu:Hide() end
     for id, control in pairs(frame.styleButtons) do paintChoice(control, id == style, locked) end
     local function paint(slot)
         local id = ns.Profiles:GetSpell(self.presetID, slot.kind, slot.index, slot.kind == "heals" and self.healLayer or nil)
@@ -492,7 +576,7 @@ function Settings:Refresh()
         slot:Show()
     end
     local rows = math.max(1, math.ceil(#visible / 4))
-    frame:SetHeight(477 + (rows - 1) * BUFF_ROW)
+    frame:SetHeight(509 + (rows - 1) * BUFF_ROW)
     frame.styleLabel:ClearAllPoints()
     frame.styleLabel:SetPoint("TOPLEFT", 17, -337 - (rows - 1) * BUFF_ROW)
     for index, id in ipairs({"buttons", "quadrants"}) do
@@ -518,7 +602,11 @@ function Settings:Refresh()
         edit:SetAlpha(locked and 0.55 or 1)
     end
     frame.note:ClearAllPoints()
-    frame.note:SetPoint("TOPLEFT", 17, -447 - offset)
+    frame.previewLabel:ClearAllPoints()
+    frame.previewLabel:SetPoint("TOPLEFT", 17, -447 - offset)
+    frame.previewSelector:ClearAllPoints()
+    frame.previewSelector:SetPoint("TOPLEFT", 116, -440 - offset)
+    frame.note:SetPoint("TOPLEFT", 17, -479 - offset)
     frame.note:SetText(locked and "Assignments are locked during combat."
         or "Drag spells here. Ranks are saved. Right-click to clear.")
 end

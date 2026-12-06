@@ -300,7 +300,7 @@ if not anchor.SetClampRectInsets then
     end
 end
 local originalPoint = {anchor:GetPoint()}
-for _, layout in ipairs({{"quadrants",64,152,27,293,584,-112},{"buttons",76,176,39,305,663,-124}}) do
+for _, layout in ipairs({{"quadrants",64,152,27,293,584,-112},{"buttons",65,154,28,294,590,-113}}) do
     ns.db.controlStyle = layout[1]
     equal(ns.Frames:ApplyProfiles(),true)
     equal(ns.Frames.pitch,layout[3])
@@ -315,6 +315,10 @@ for _, layout in ipairs({{"quadrants",64,152,27,293,584,-112},{"buttons",76,176,
     for index, card in ipairs(ns.Frames.cards) do
         equal(offsetY(ns.Frames.headers[index]),-(index-1)*layout[3])
         equal(offsetY(preview.cards[index]),offsetY(ns.Frames.headers[index]),"preview uses live radial row pitch")
+        equal(preview.cards[index].portrait.texture,layout[1]=="quadrants"
+            and "Interface\\TargetingFrame\\UI-Classes-Circles"
+            or "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes",
+            "preview uses matching native square/round class artwork on style change")
         equal(offsetY(card.presetLabel),layout[7])
         equal(offsetY(preview.cards[index].presetLabel),layout[7])
         equal(card:GetWidth(),ns.Layout.width,"target hit box must not grow under the radial ring")
@@ -332,9 +336,9 @@ state.combat = true
 ns.db.controlStyle = "quadrants"
 equal(ns.Frames:ApplyProfiles(),false)
 equal(ns.Frames:LayoutCards(2),false,"direct layout request is also guarded during combat")
-equal(ns.Frames.pitch,176,"combat leaves old layout untouched")
-equal(offsetY(ns.Frames.headers[2]),-176)
-equal(anchor.SetClampRectInsetsArgs[3],39)
+equal(ns.Frames.pitch,154,"combat leaves old layout untouched")
+equal(offsetY(ns.Frames.headers[2]),-154)
+equal(anchor.SetClampRectInsetsArgs[3],28)
 equal(#state.violations,0,"radial geometry never mutates secure frames during combat")
 state.combat = false
 equal(ns.Frames:ApplyProfiles(),true)

@@ -1,5 +1,13 @@
 # Release history
 
+## 0.11.0 — selectable healing previews and square controls
+
+Added three saved healing-preview layouts: Inside health bar (default), High-contrast strip, and Replace history on hover. Cyan direct healing and segmented HoT amounts extend from current HP; patterned violet shields use the same origin with a clipped right-edge overflow indicator, including at full health. Native trim and HP numbers stay readable, history continues collecting underneath, and all three previews remain available outside combat.
+
+Buttons mode now uses a full square native portrait and full-size L-shaped cleanse controls with matching target, threat, low-health, and harmful-aura outlines. Quadrants retains its round portrait and compact arcs. Existing setting labels, exact spell ranks, modifier layers, and secure click precedence are preserved. The solo preview follows the same style changes, including native square class artwork; generated runtime assets are included in the package.
+
+Validation: 28 Lua syntax checks and 32 isolated suites passed, generated artwork and the 86-file addon archive were verified, and offline renders were inspected for each preview layout and both portrait styles. Astra completed the final review after AGY Opus 5.5 reached its quota. Native combat rendering and casting still require in-game verification. This is a development commit, not a reconstructed snapshot.
+
 ## 0.10.1 — connect preview to party information
 
 Fixed `/wpf test` omitting the native-information components added in 0.10.0. The offline renderer previously injected those separately, concealing the missing in-game preview connection. Both now consume one sample roster through the production component layout and common display painters. Sample surnames, roles/markers, presence/status badges, warnings, pet rows, and hover aura details are included; current presets and both portrait-control styles remain intact.

@@ -64,6 +64,26 @@ eq(D:Create(first),true)
 eq(#containers,4)
 eq(D:Create(first),true)
 eq(#containers,4,"idempotent preparation")
+local squareRim="Interface\\AddOns\\WowfPartyFrames\\Media\\portrait-square-rim.tga"
+local roundRim="Interface\\CharacterFrame\\UI-Player-Portrait"
+for index,view in ipairs(first.auraDetailsBorder.views) do
+    eq(view.rim,containers[index+2].slot.icon.dispelTexture,"retain the exact native registered texture")
+    eq(view.rim.texture,squareRim,"default Buttons debuff silhouette is square")
+    eq(view.rim.maskAttached,false)
+    eq(view.holder.mouseEnabled,false)
+    view.rim:SetAlpha(secret);view.rim:SetVertexColor(secret,secret,secret)
+end
+first.controlStyle="quadrants";eq(D:ApplyControlStyle(first),true)
+for _,view in ipairs(first.auraDetailsBorder.views) do
+    eq(view.rim.texture,roundRim,"both native processing policies restore round rim")
+    eq(view.rim.maskAttached,true)
+    eq(view.rim.alpha,secret,"style does not inspect or overwrite native alpha")
+    eq(view.rim.SetVertexColorArgs[1],secret,"native dispel tint survives silhouette changes")
+end
+first.controlStyle="buttons";eq(D:ApplyControlStyle(first),true)
+for _,view in ipairs(first.auraDetailsBorder.views) do
+    eq(view.rim.texture,squareRim);eq(view.rim.maskAttached,false)
+end
 local panel=D.panelState.frame
 eq(panel.protected,false,"no secure children can protect hover panel")
 eq(panel:IsShown(),false)
@@ -103,7 +123,7 @@ eq(containers[3].slot.options.sortMethod,AuraContainerSortMethod.UnitFrameDebuff
 eq(containers[4].slot.options.sortMethod,AuraContainerSortMethod.UnitFrameDebuff)
 eq(containers[3].slot.icon.dispelOptions.style,3)
 eq(containers[3].slot.icon.mouseEnabled,false)
-eq(containers[3].slot.icon.dispelTexture.AddMaskTextureArgs~=nil,true)
+eq(containers[3].slot.icon.dispelTexture.maskAttached,false,"square border has no circular crop")
 D:Update(first,"party1")
 eq(containers[3].enabled,true)
 eq(containers[4].enabled,false)
@@ -143,6 +163,10 @@ eq(panel:IsShown(),false,"departed roster member clears open panel")
 eq(containers[4].enabled,false)
 eq(#ui.violations,0,"no protected mutation in combat")
 eq(D:Create(card()),false,"never create in combat")
+first.controlStyle="quadrants"
+eq(D:ApplyControlStyle(first),false,"silhouette changes defer during combat")
+eq(first.auraDetailsBorder.views[1].rim.texture,squareRim)
+first.controlStyle="buttons"
 ui.combat=false
 local second=card()
 eq(D:Create(second),true)
@@ -190,6 +214,14 @@ eq(pi.SetMouseClickEnabledArgs[1],false)
 eq(pp.views[1].icons[2]:IsShown(),false,"unused sample slots remain hidden")
 eq(preview.auraDetailsBorder.views[1].holder:IsShown(),true)
 eq(preview.auraDetailsBorder.views[1].rim.SetVertexColorArgs[1],.6,"disease portrait border uses sample color")
+preview.controlStyle="quadrants";eq(D:ApplyControlStyle(preview),true)
+eq(preview.auraDetailsBorder.views[1].rim.texture,roundRim)
+eq(preview.auraDetailsBorder.views[1].rim.maskAttached,true)
+preview.controlStyle="buttons";eq(D:ApplyControlStyle(preview),true)
+eq(preview.auraDetailsBorder.views[1].rim.texture,squareRim)
+eq(preview.auraDetailsBorder.views[1].rim.maskAttached,false)
+eq(preview.auraDetailsBorder.views[1].rim.SetVertexColorArgs[1],.6,"sample tint survives style switching")
+eq(preview.auraDetailsBorder.views[1].holder:IsShown(),true,"style changes do not change aura visibility")
 GameTooltip.GetOwner=function(self) return self.SetOwnerArgs and self.SetOwnerArgs[1] end
 pi:GetScript("OnEnter")(pi)
 eq(GameTooltip:GetText(),"Fortitude")

@@ -81,6 +81,22 @@ end
 local a,b=card("party1"),card("party2")
 eq(S:Create(a),true);eq(S:Create(b),true)
 local sa,sb=a.partyStatus,b.partyStatus
+local squareRim="Interface\\AddOns\\WowfPartyFrames\\Media\\portrait-square-rim.tga"
+local roundRim="Interface\\CharacterFrame\\UI-Player-Portrait"
+for _,t in ipairs({sa.threat,sa.low}) do
+    eq(t.texture,squareRim,"default Buttons warning follows square portrait")
+    eq(t.maskAttached,false,"square warning is not cropped by circle mask")
+    eq(t:GetWidth(),85,"warning retains visible outline outside 82px portrait")
+    eq(t.blendMode,"ADD","warning retains additive highlight")
+end
+a.controlStyle="quadrants";eq(S:ApplyControlStyle(a),true)
+for _,t in ipairs({sa.threat,sa.low}) do
+    eq(t.texture,roundRim,"switching to round restores native rim immediately")
+    eq(t.maskAttached,true)
+    eq(t.AddMaskTextureArgs[1],t.roundMask)
+end
+a.controlStyle="buttons";eq(S:ApplyControlStyle(a),true)
+eq(sa.threat.texture,squareRim);eq(sa.low.maskAttached,false)
 eq(#curves,2,"shared native curves are created once")
 eq(S:Create(a),true);eq(#curves,2)
 eq(sa.holder.mouseEnabled,false);eq(sa.warnings.mouseEnabled,false)
@@ -146,6 +162,12 @@ S:Update(a,"party1")
 eq(ui.secretHealthForwarded,true);eq(sa.lowHolder.alpha,secret)
 eq(a.portrait.SetVertexColorArgs[1],secret,"opaque native color reaches texture directly")
 eq(curves[2].secretForwarded,true);eq(sa.threat.alpha,secret)
+a.controlStyle="quadrants"
+eq(S:ApplyControlStyle(a),false,"silhouette configuration waits until combat ends")
+eq(sa.threat.texture,squareRim,"combat style attempt leaves existing silhouette intact")
+eq(sa.threat.alpha,secret,"style configuration never reads or changes opaque threat alpha")
+eq(sa.lowHolder.alpha,secret,"opaque health alpha remains owned by native display")
+a.controlStyle="buttons"
 ui.units.party1.secretHealth=false;ui.units.party1.threat=0
 ui.units.party1.leader=secret;ui.units.party1.pvp=secret;ui.units.party1.ffa=secret
 ui.units.party1.connected=secret;ui.units.party1.dead=secret;ui.units.party1.ghost=secret
@@ -254,6 +276,15 @@ eq(ps.ready.atlas,"UI-LFG-ReadyMark");eq(ps.ready.alpha,1)
 eq(ps.previewVoice.atlas,"voicechat-icon-speaker");eq(ps.previewVoice:IsShown(),true)
 eq(ps.voiceAnchor.alpha,1);eq(ps.voiceGUID,nil)
 eq(ps.lowHolder.alpha,1);eq(ps.threat.alpha,1)
+preview.controlStyle="quadrants";eq(S:ApplyControlStyle(preview),true)
+eq(ps.threat.texture,roundRim,"preview style switches immediately using same writer")
+eq(ps.low.maskAttached,true)
+eq(ps.threat.alpha,1,"shape switch preserves active threat visibility")
+eq(ps.lowHolder.alpha,1,"shape switch preserves active low-health visibility")
+preview.controlStyle="buttons";eq(S:ApplyControlStyle(preview),true)
+eq(ps.low.texture,squareRim);eq(ps.threat.maskAttached,false)
+eq(ps.threat.SetVertexColorArgs[1],1,"native threat color survives shape switch")
+eq(ps.threat.SetVertexColorArgs[2],0)
 eq(preview.portrait.SetVertexColorArgs[2],.05)
 eq(S:GetTooltipLines(preview)[1],"Dungeon guide")
 eq(S.readyGeneration,generation);eq(next(S.finishedReady),nil)

@@ -126,16 +126,27 @@ equal(#history.samples, 0, "OOC health changes do not populate history")
 equal(history.holder.alpha, 0)
 equal(state.historyColorCalls, nil, "OOC polling never reads history colors")
 equal(history.holder.point[3], "TOPLEFT")
-equal(hover.holder.point[5], history.holder.point[5], "history and hover share a bottom edge")
-equal(hover.holder.level > history.holder.level, true, "hover paints over history")
+equal(hover.holder.point[3], "BOTTOMLEFT", "default preview is inside health")
+equal(hover.holder.point[5], 5, "inset above the native lower trim")
+equal(hover.holder.level > history.holder.level, true, "preview can cover history in either upper mode")
 equal(history.holder:GetHeight(), 12)
-equal(hover.holder:GetHeight(), 2)
+equal(hover.holder:GetHeight(), 4)
 state.units.party1.health = 50
 equal(hover.supported, true)
 healing:GetScript("OnEnter")(healing)
 equal(hover.holder.alpha, 1, "minimum-heal preview remains available outside combat")
 equal(history.holder.alpha, 0, "OOC mouseover does not reveal history")
 healing:GetScript("OnLeave")(healing)
+for _, style in ipairs({"strip", "replace", "healthbar"}) do
+    equal(ns.HoverPrediction:SetStyle(style),true)
+    healing:GetScript("OnEnter")(healing)
+    equal(hover.style,style,"real hover path uses the selected mode")
+    equal(hover.holder.alpha,1)
+    equal(hover.holder:GetHeight(),style=="replace" and 12 or 4)
+    equal(history.holder.alpha,0,"hover does not reveal OOC history")
+    healing:GetScript("OnLeave")(healing)
+    equal(hover.holder.alpha,0)
+end
 equal(ns.SpellEstimates:Get(2054).absorb, 45, "all modifier estimates warm before combat")
 SlashCmdList.WOWFPARTYFRAMES("unlock")
 equal(ns.Frames.mover:IsShown(), true)
@@ -143,6 +154,13 @@ state.subgroupCount = 0
 SlashCmdList.WOWFPARTYFRAMES("test")
 equal(ns.Frames.preview:IsShown(), true)
 local previewHistory = ns.Frames.preview.cards[1].healthHistory
+for _, style in ipairs({"strip", "replace", "healthbar"}) do
+    equal(ns.HoverPrediction:SetStyle(style),true)
+    for _, sample in ipairs(ns.Frames.preview.cards) do
+        equal(sample.hoverPrediction.style,style,"open preview shares the live setting")
+        equal(sample.hoverPrediction.holder:GetHeight(),style=="replace" and 12 or 4)
+    end
+end
 equal(#previewHistory.samples, 12, "solo preview shows explicit synthetic history")
 SlashCmdList.WOWFPARTYFRAMES("test")
 -- The small UI fake does not dispatch descendant OnHide automatically.
@@ -302,7 +320,7 @@ local statusStart = #state.messages
 SlashCmdList.WOWFPARTYFRAMES("status")
 local statusLines = table.concat(state.messages, "\n", statusStart + 1)
 for _, text in ipairs({"rolling window: 5 seconds", "Aura display: public API fallback", "Health indicators: native",
-    "Spell hover preview: minimum spell values; 2-pixel strip", "Assigned healing effects: unavailable",
+    "Spell hover preview: minimum spell values; Inside health bar", "Assigned healing effects: unavailable",
     "Health history: 0.25s samples / 3s history; native health colors"}) do
     equal(statusLines:find(text, 1, true) ~= nil, true, text)
 end

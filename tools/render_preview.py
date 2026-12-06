@@ -19,9 +19,17 @@ SCALE = 1.8
 SCENE_W, SCENE_H = 850, 680
 
 
+def hover_style():
+    value = next((arg.split("=", 1)[1] for arg in sys.argv if arg.startswith("--hover-style=")), "healthbar")
+    if value not in {"healthbar", "strip", "replace"}:
+        raise SystemExit("--hover-style must be healthbar, strip, or replace")
+    return value
+
+
 def capture():
     global SCENE_H
     lua = LuaRuntime(unpack_returned_tuples=True)
+    lua.globals().RENDER_HOVER_STYLE = hover_style()
     lua.globals().RENDER_QUADRANTS = "--quadrants" in sys.argv
     lua.globals().RENDER_SHIFT = "--shift" in sys.argv
     lua.globals().RENDER_MENU_OPEN = "--menu-open" in sys.argv
@@ -94,7 +102,7 @@ end
 ns={}
 local function load(name) assert(loadfile("WowfPartyFrames/"..name..".lua"))("WowfPartyFrames",ns) end
 load("Bootstrap"); load("Profiles"); load("Assignments")
-ns.db=ns.Profiles:Init({controlStyle=RENDER_QUADRANTS and "quadrants" or "buttons"})
+ns.db=ns.Profiles:Init({controlStyle=RENDER_QUADRANTS and "quadrants" or "buttons", hoverPreviewStyle=RENDER_HOVER_STYLE})
 local tankPreset=assert(ns.Profiles:Create("Tank"))
 ns.Profiles:GetPreset(tankPreset).heals={2050,2052,2061,139}
 ns.Profiles:GetPreset(tankPreset).buffs={1243,14752,976}
@@ -166,8 +174,9 @@ for index,card in ipairs(p.cards) do card.renderClass=({"WARRIOR","MAGE","DRUID"
 if RENDER_HOVER then
     -- Exercise the assigned control in each existing sample. Never rewrite
     -- sample health or spell assignments after the production preview opens.
+    -- Order: direct heal, shield at full health, direct+HoT, HoT alone.
     for index,card in ipairs(p.cards) do
-        local button=card.heals[index]
+        local button=card.heals[({1,3,2,4})[index]]
         assert(ns.HoverPrediction:Show(button,nil,card.previewHealthMax),"Assigned preview heal could not render")
     end
 end
@@ -379,7 +388,15 @@ def main():
                 masks=seq(obj.AddMaskTextureArgs)
                 if masks:
                     mx,my,mw,mh=rect(masks[0]);mask=Image.new("L",(W,H),0)
-                    ImageDraw.Draw(mask).ellipse(((mx-x)*SCALE,(my-y)*SCALE,(mx+mw-x)*SCALE,(my+mh-y)*SCALE),fill=255)
+                    mask_path = str(masks[0].texture or "").replace("\\", "/")
+                    media_prefix = "Interface/AddOns/WowfPartyFrames/Media/"
+                    if mask_path.startswith(media_prefix):
+                        asset = ROOT / "WowfPartyFrames/Media" / mask_path[len(media_prefix):]
+                        mask_art = Image.open(asset).convert("RGBA").getchannel("A")
+                        mask_art = mask_art.resize((max(1,round(mw*SCALE)),max(1,round(mh*SCALE))),Image.Resampling.LANCZOS)
+                        mask.paste(mask_art,(round((mx-x)*SCALE),round((my-y)*SCALE)))
+                    else:
+                        ImageDraw.Draw(mask).ellipse(((mx-x)*SCALE,(my-y)*SCALE,(mx+mw-x)*SCALE,(my+mh-y)*SCALE),fill=255)
                     tile.putalpha(ImageChops.multiply(tile.getchannel("A"),mask))
         elif obj.kind=="StatusBar":
             tile=Image.new("RGBA",(W,H),(0,0,0,0));td=ImageDraw.Draw(tile)
@@ -421,6 +438,10 @@ def main():
                 # Use one baseline for digits, hyphens and punctuation. Ink-top
                 # anchoring falsely lifted unavailable '--' against the trim.
                 td.text((tx,n*round(12*SCALE)-f.getbbox("Hg")[1]),line,font=f,anchor="la",fill=color,stroke_width=1,stroke_fill=(0,0,0,220))
+        elif obj.kind == "EditBox":
+            tile=Image.new("RGBA",(W,H),(20,19,17,255));td=ImageDraw.Draw(tile)
+            td.rectangle((0,0,W-1,H-1),outline=(110,98,75,255),width=1)
+            td.text((W/2,H/2),content(obj),font=font(obj),anchor="mm",fill=(230,220,185,255))
         elif obj.kind == "Button" and obj.renderText and not obj.fontString:
             tile=Image.new("RGBA",(W,H),(32,30,24,255));td=ImageDraw.Draw(tile)
             td.rectangle((0,0,W-1,H-1),outline=(142,120,72,255),width=2)
@@ -455,14 +476,16 @@ def main():
                 canvas.alpha_composite(tile,(X,Y))
     draw=ImageDraw.Draw(canvas)
     caption="OFFLINE LUA LAYOUT · native trim + spell art · preview class icons; live frames use portraits"
-    if "--hover" in sys.argv: caption="OFFLINE HOVER STRIPS · invented test spell amounts · actual 2px addon geometry; artwork approximated"
+    if "--hover" in sys.argv: caption="OFFLINE HOVER STRIPS · invented test spell amounts · actual addon geometry; artwork approximated"
     if "--history" in sys.argv:
         caption="OFFLINE HEALTH HISTORY · shipped /wpf test samples · 12px history"
-        if "--hover" in sys.argv: caption += " + 2px hover overlay"
+        if "--hover" in sys.argv: caption += " + configurable hover preview"
     if "--cleanses" in sys.argv:
         caption="OFFLINE RADIAL CLEANSES · actual Lua geometry and TGA art · sample alerts; not game casting"
     if "--parity" in sys.argv:
         caption="OFFLINE /wpf test · shipped member samples and layout; spell estimates and art approximated"
+    if "--hover" in sys.argv:
+        caption = "OFFLINE HOVER: " + hover_style() + " | direct / shield at full HP / heal+HoT / HoT | invented spell amounts"
     draw.text((round(22*SCALE),round(18*SCALE)),caption,font=ImageFont.truetype("C:/Windows/Fonts/arial.ttf",round(12*SCALE)),fill=(210,210,205))
     draw.text((round(22*SCALE),canvas.height-round(25*SCALE)),"Actual addon geometry; fonts, patterns, glows and cooldowns approximated. Not an in-game screenshot.",font=ImageFont.truetype("C:/Windows/Fonts/arial.ttf",round(10*SCALE)),fill=(165,165,160))
     suffix = "-radial" if "--cleanses" in sys.argv else ""
@@ -471,7 +494,7 @@ def main():
     if "--menu-open" in sys.argv: suffix += "-menu"
     if "--prompt" in sys.argv: suffix += "-prompt"
     if "--predictions" in sys.argv: suffix += "-predictions"
-    if "--hover" in sys.argv: suffix += "-hover"
+    if "--hover" in sys.argv: suffix += "-hover-" + hover_style()
     if "--history" in sys.argv: suffix += "-history"
     if "--parity" in sys.argv: suffix += "-parity"
     filename = "layout-preview" + suffix + ".png"

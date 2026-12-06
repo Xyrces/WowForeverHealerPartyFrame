@@ -29,7 +29,7 @@ local function icon(parent, relative)
     mask:SetTexture(MASK,"CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
     mask:SetAllPoints(relative)
     region:AddMaskTexture(mask)
-    return region
+    return region, mask
 end
 local function tooltip(self)
     local slot = self.cleanseSlot
@@ -39,7 +39,7 @@ local function tooltip(self)
     if slot.preview then
         GameTooltip:AddLine("Preview only: no spell will be cast.",1,0.6,0.2,true)
     else
-        GameTooltip:AddLine("Left-click this arc to cleanse this party member.",1,0.82,0,true)
+        GameTooltip:AddLine("Left-click this control to cleanse this party member.",1,0.82,0,true)
         GameTooltip:AddLine("Grey: no matching alert. Color and glow: a removable debuff is present.",0.8,0.8,0.8,true)
         GameTooltip:AddLine("Range, mana and cooldown still apply. Hover the debuff row for effect details.",0.8,0.8,0.8,true)
     end
@@ -56,12 +56,12 @@ local function createSlot(card, state, index, preview)
     art:SetPoint("CENTER",card.portraitArea,"CENTER")
     slot.fill = texture(art,"BACKGROUND")
     slot.fill:SetVertexColor(0.12,0.15,0.16,0.95)
-    slot.rim = texture(art,"BORDER")
+    slot.rim = texture(art,"OVERLAY")
     slot.rim:SetVertexColor(0.52,0.48,0.35,0.85)
     local anchor = CreateFrame("Frame",nil,art)
     slot.iconAnchor = anchor
     anchor:SetSize(ICON,ICON); anchor:EnableMouse(false)
-    slot.icon = icon(art,anchor)
+    slot.icon,slot.iconMask = icon(art,anchor)
     slot.icon:SetDesaturated(true); slot.icon:SetVertexColor(0.4,0.4,0.4)
     if preview then
         slot.glow = texture(art,"OVERLAY")
@@ -103,6 +103,24 @@ local function layout(card, slot, index, count)
     slot.art:SetSize(g.artSize,g.artSize)
     slot.iconAnchor:ClearAllPoints()
     slot.iconAnchor:SetPoint("CENTER",card.portraitArea,"CENTER",g.iconX,-g.iconY)
+    -- In Buttons mode the spell itself fills the entire L, including both
+    -- arms. Only the shape mask clips it; the alert layer uses the same crop.
+    for _,pair in ipairs({{slot.icon,slot.iconMask},{slot.activeIcon,slot.activeIconMask}}) do
+        local image,mask=pair[1],pair[2]
+        if image then
+            image:ClearAllPoints();mask:ClearAllPoints()
+            if g.imageRect then
+                local r=g.imageRect
+                image:SetPoint("TOPLEFT",card.portraitArea,"CENTER",r.x,-r.y)
+                image:SetSize(r.width,r.height)
+                mask:SetAllPoints(slot.art)
+                mask:SetTexture(g.textureBase.."-fill.tga","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
+            else
+                image:SetAllPoints(slot.iconAnchor);mask:SetAllPoints(slot.iconAnchor)
+                mask:SetTexture(MASK,"CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
+            end
+        end
+    end
     slot.fill:SetTexture(g.textureBase.."-fill.tga")
     slot.rim:SetTexture(g.textureBase.."-rim.tga")
     if slot.activeFill then
@@ -126,7 +144,7 @@ local function initialize(button, card, index, state)
     button:EnableMouse(false)
     slot.activeFill = texture(button,"BACKGROUND")
     slot.activeFill:SetAlpha(0.42)
-    slot.activeIcon = icon(button,slot.iconAnchor)
+    slot.activeIcon,slot.activeIconMask = icon(button,slot.iconAnchor)
     local cooldown = CreateFrame("Cooldown",nil,button,"CooldownFrameTemplate")
     cooldown:SetAllPoints(slot.iconAnchor)
     cooldown:SetDrawEdge(false); cooldown:SetDrawBling(false)
@@ -292,7 +310,7 @@ function Display:GetStatus(card)
     if state and state.reason then return state.reason end
     if not state or not state.supported then return "unavailable." end
     if not state.configured or state.actionCount==0 then return "no learned or assigned removal abilities." end
-    return "radial cleanse buttons with native alerts; "..state.actionCount.." assigned actions."
+    return (style()=="buttons" and "L-shaped" or "radial").." cleanse buttons with native alerts; "..state.actionCount.." assigned actions."
 end
 -- Synthetic sample states only; preview controls never receive cast attributes.
 function Display:Preview(card)

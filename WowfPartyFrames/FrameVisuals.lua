@@ -10,6 +10,7 @@ local L = ns.Layout
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local PORTRAIT_ART = "Interface\\CharacterFrame\\UI-Player-Portrait"
+local SQUARE_RIM = "Interface\\AddOns\\WowfPartyFrames\\Media\\portrait-square-rim.tga"
 local ROLE_ATLASES = {TANK="roleicon-tiny-tank", HEALER="roleicon-tiny-healer", DAMAGER="roleicon-tiny-dps"}
 
 function Visuals:PaintIdentityIcons(card, roleToken, markerIndex)
@@ -73,7 +74,8 @@ local function portraitRim(parent, size, layer)
     rim:SetTexCoord(72/256, 4/256, 2/128, 70/128)
     rim:SetSize(size, size)
     rim:SetPoint("CENTER")
-    circleMask(parent, rim, size)
+    rim.roundMask = circleMask(parent, rim, size)
+    rim.maskAttached = true
     return rim
 end
 
@@ -93,6 +95,7 @@ end
 
 local function barTrim(card)
     local trim = CreateFrame("Frame", nil, card)
+    card.barTrim = trim
     trim:SetPoint("TOPLEFT", 0, -27 - L.historyHeight)
     trim:SetSize(L.barWidth + 10, 33)
     trim:SetFrameLevel(card.health:GetFrameLevel() + 2)
@@ -171,7 +174,8 @@ function Visuals:DecorateUnit(card)
     card.portrait = area:CreateTexture(nil, "ARTWORK")
     card.portrait:SetSize(L.portraitInner, L.portraitInner)
     card.portrait:SetPoint("CENTER")
-    circleMask(area, card.portrait, L.portraitInner)
+    card.portraitMask = circleMask(area, card.portrait, L.portraitInner)
+    card.portraitMaskAttached = true
     card.portraitRim = portraitRim(area, L.portrait, "OVERLAY")
     card.name = text(card, L.barX, 0, L.barWidth - 40, 12)
     card.roleIcon = card:CreateTexture(nil, "OVERLAY")
@@ -225,6 +229,25 @@ end
 function Visuals:ApplyControlStyle(card)
     local round = ns.db and ns.db.controlStyle == "quadrants"
     card.controlStyle = round and "quadrants" or "buttons"
+    if ns.PartyStatus then ns.PartyStatus:ApplyControlStyle(card) end
+    if ns.AuraDetails then ns.AuraDetails:ApplyControlStyle(card) end
+    if round and not card.portraitMaskAttached then
+        card.portrait:AddMaskTexture(card.portraitMask)
+        card.portraitMaskAttached=true
+    elseif not round and card.portraitMaskAttached then
+        card.portrait:RemoveMaskTexture(card.portraitMask)
+        card.portraitMaskAttached=false
+    end
+    for _,rim in ipairs({card.portraitRim,card.targetRing}) do
+        if round then
+            rim:SetTexture(PORTRAIT_ART)
+            rim:SetTexCoord(72/256,4/256,2/128,70/128)
+            if not rim.maskAttached then rim:AddMaskTexture(rim.roundMask);rim.maskAttached=true end
+        else
+            rim:SetTexture(SQUARE_RIM);rim:SetTexCoord(0,1,0,1)
+            if rim.maskAttached then rim:RemoveMaskTexture(rim.roundMask);rim.maskAttached=false end
+        end
+    end
     for index, button in ipairs(card.heals or {}) do
         if round and not button.maskAttached then
             button.icon:AddMaskTexture(button.portraitMask)
@@ -244,7 +267,7 @@ function Visuals:SetPortraitHover(card, show)
     local round = card.controlStyle == "quadrants"
     local alpha = show and 1 or 0
     card.portrait:SetAlpha(show and not round and 0 or 1)
-    card.portraitRim:SetAlpha(show and not round and 0 or 1)
+    card.portraitRim:SetAlpha(1)
     for _, button in ipairs(card.heals or {}) do
         button.icon:SetAlpha(alpha)
         button.rank:SetAlpha(alpha)

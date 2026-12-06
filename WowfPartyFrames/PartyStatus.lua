@@ -2,6 +2,7 @@ local _, ns = ...
 local Status = {cards=setmetatable({}, {__mode="k"}), readyGeneration=0, finishedReady={}}
 ns.PartyStatus = Status
 local PORTRAIT_ART = "Interface\\CharacterFrame\\UI-Player-Portrait"
+local SQUARE_RIM = "Interface\\AddOns\\WowfPartyFrames\\Media\\portrait-square-rim.tga"
 local READY = {waiting="UI-LFG-PendingMark",ready="UI-LFG-ReadyMark",notready="UI-LFG-DeclineMark",afk="UI-LFG-DeclineMark"}
 local function public(value, kind)
     return not ns.IsSecret(value) and (not kind or type(value)==kind)
@@ -30,7 +31,28 @@ local function rim(parent,card)
     local mask=parent:CreateMaskTexture()
     mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
     mask:SetAllPoints(t);t:AddMaskTexture(mask);t:SetBlendMode("ADD")
+    t.roundMask=mask;t.maskAttached=true
     return t
+end
+
+-- Configure silhouette only outside combat. Warning colors and opaque alpha
+-- remain exclusively owned by the native health/threat display below.
+function Status:ApplyControlStyle(card)
+    if ns.InCombat() then return false end
+    local s=card and card.partyStatus
+    if not s then return false end
+    local style=card.controlStyle or ns.db and ns.db.controlStyle
+    local round=style=="quadrants"
+    for _,t in ipairs({s.threat,s.low}) do
+        if round then
+            t:SetTexture(PORTRAIT_ART);t:SetTexCoord(72/256,4/256,2/128,70/128)
+            if not t.maskAttached then t:AddMaskTexture(t.roundMask);t.maskAttached=true end
+        else
+            t:SetTexture(SQUARE_RIM);t:SetTexCoord(0,1,0,1)
+            if t.maskAttached then t:RemoveMaskTexture(t.roundMask);t.maskAttached=false end
+        end
+    end
+    return true
 end
 local function buildCurve(points)
     if not C_CurveUtil or not C_CurveUtil.CreateColorCurve or not CreateColor or not Enum or not Enum.LuaCurveType then return end
@@ -72,6 +94,7 @@ function Status:Create(card)
     s.lowHolder=CreateFrame("Frame",nil,warnings)
     s.lowHolder:SetAllPoints(card.portraitArea);s.lowHolder:EnableMouse(false);s.lowHolder:SetAlpha(0)
     s.low=rim(s.lowHolder,card);s.low:SetVertexColor(1,0.05,0.05)
+    self:ApplyControlStyle(card)
     if not self.curvesAttempted then
         self.curvesAttempted=true
         self.healthCurve=buildCurve({{0,1,1,1,0},{0.000001,1,0.05,0.05,1},{0.2,1,0.05,0.05,1},{0.200001,1,1,1,0},{1,1,1,1,0}})

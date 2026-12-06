@@ -78,7 +78,8 @@ SlashCmdList.WOWFPARTYFRAMES = function(input)
             and "native incoming heals, shields, and healing absorption." or "unavailable."))
         if prediction and prediction.reason then ns.Print(prediction.reason) end
         local hover = card and card.hoverPrediction
-        ns.Print("Spell hover preview: " .. (hover and hover.supported and "minimum spell values; 2-pixel strip." or "unavailable."))
+        ns.Print("Spell hover preview: " .. (hover and hover.supported
+            and "minimum spell values; " .. ns.HoverPrediction:GetStyleLabel() .. "." or "unavailable."))
         ns.Print("Health history: " .. (ns.HealthHistory and ns.HealthHistory:GetStatus() or "unavailable.") .. " (combat only)")
         local active = card and card.healAuraDisplay
         ns.Print("Assigned healing effects: " .. (active and active.supported and "native active markers and timers." or "unavailable."))

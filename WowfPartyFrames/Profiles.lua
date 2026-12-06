@@ -111,6 +111,12 @@ function Profiles:Init(saved)
     }
     saved.scale = type(saved.scale) == "number" and saved.scale >= 0.5 and saved.scale <= 2 and saved.scale or 1
     saved.controlStyle = saved.controlStyle == "quadrants" and "quadrants" or "buttons"
+    local preview = saved.hoverPreviewStyle
+    if ns.IsSecret(preview) or type(preview) ~= "string"
+        or (preview ~= "healthbar" and preview ~= "strip" and preview ~= "replace") then
+        preview = "healthbar"
+    end
+    saved.hoverPreviewStyle = preview
     saved.version = 3
     self.db = saved
     WowfPartyFramesDB = saved

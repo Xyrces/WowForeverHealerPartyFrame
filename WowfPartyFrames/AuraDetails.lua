@@ -187,6 +187,29 @@ local function createPanel(preview)
     return true
 end
 
+function Details:ApplyControlStyle(card)
+    if ns.InCombat() then return false end
+    local state=card and card.auraDetailsBorder
+    if not state then return false end
+    local style=card.controlStyle or ns.db and ns.db.controlStyle
+    local round=style=="quadrants"
+    for _,view in ipairs(state.views) do
+        local rim=view.rim
+        if rim then
+            if round then
+                rim:SetTexture("Interface\\CharacterFrame\\UI-Player-Portrait")
+                rim:SetTexCoord(72/256,4/256,2/128,70/128)
+                if not rim.maskAttached then rim:AddMaskTexture(rim.roundMask);rim.maskAttached=true end
+            else
+                rim:SetTexture("Interface\\AddOns\\WowfPartyFrames\\Media\\portrait-square-rim.tga")
+                rim:SetTexCoord(0,1,0,1)
+                if rim.maskAttached then rim:RemoveMaskTexture(rim.roundMask);rim.maskAttached=false end
+            end
+        end
+    end
+    return true
+end
+
 local function createBorder(card)
     if card.auraDetailsBorder then return card.auraDetailsBorder.supported end
     local state = {views={},supported=false}
@@ -216,8 +239,8 @@ local function createBorder(card)
                 local mask = button:CreateMaskTexture()
                 mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
                 mask:SetAllPoints(button);rim:AddMaskTexture(mask)
-                if card.previewIndex then view.rim=rim
-                else button:AddDispelTypeTexture(rim,{showWhenHarmful=true,showWhenHelpful=false,
+                rim.roundMask=mask;rim.maskAttached=true;view.rim=rim
+                if not card.previewIndex then button:AddDispelTypeTexture(rim,{showWhenHarmful=true,showWhenHelpful=false,
                     showWithoutDispelType=true,style=styles.PreserveAsset}) end
                 initialized = true
             end
@@ -233,6 +256,7 @@ local function createBorder(card)
     end)
     if not ok then disableViews(state);state.reason=tostring(reason);return false end
     state.supported = true
+    Details:ApplyControlStyle(card)
     return true
 end
 

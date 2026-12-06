@@ -85,6 +85,10 @@ end
 ns.db={controlStyle="buttons"}
 ns.Visuals:ApplyControlStyle(card)
 equal(card.controlStyle,"buttons")
+equal(card.portraitMaskAttached,false,"square portrait has no circular mask")
+equal(card.portraitRim.maskAttached,false,"square rim does not retain round clipping")
+equal(card.portraitRim.texture,"Interface\\AddOns\\WowfPartyFrames\\Media\\portrait-square-rim.tga")
+equal(card.targetRing.texture,card.portraitRim.texture,"target highlight follows square silhouette")
 for _,button in ipairs(card.heals) do
     equal(button:GetWidth(),36)
     equal(button:GetHeight(),36)
@@ -95,12 +99,14 @@ for _,button in ipairs(card.heals) do
 end
 ns.Visuals:SetPortraitHover(card,true)
 equal(card.portrait:GetAlpha(),0,"square buttons replace portrait on hover")
-equal(card.portraitRim:GetAlpha(),0)
+equal(card.portraitRim:GetAlpha(),1,"square rim remains around hover healing pad")
 for _,button in ipairs(card.heals) do equal(button.border:GetAlpha(),1);equal(button.icon:GetAlpha(),1) end
 for _,divider in ipairs(card.portraitDividers) do equal(divider:GetAlpha(),0) end
 ns.db.controlStyle="quadrants"
 ns.Visuals:ApplyControlStyle(card)
 equal(card.controlStyle,"quadrants")
+equal(card.portraitMaskAttached,true,"round mode restores portrait mask")
+equal(card.portraitRim.maskAttached,true,"round rim restores clipping")
 for index,button in ipairs(card.heals) do
     equal(button.maskAttached,true)
     equal(button.icon.AddMaskTextureArgs[1],button.portraitMask,"quadrants restore portrait mask")

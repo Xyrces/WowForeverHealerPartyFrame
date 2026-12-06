@@ -281,14 +281,19 @@ eq(D:Configure(card),true)
 eq(state.slots[1].geometry.outer,64)
 eq(state.slots[1].geometry==oldGeometry,false,"style alone invalidates configuration signature")
 eq(first(state.slots[1]),firstBefore,"style changes reuse existing secure buttons")
-eq(#state.slots[1].buttons,poolBefore)
-eq(#state.slots[1].geometry.rects<poolBefore,true,"round style needs fewer hit strips")
+eq(#state.slots[1].buttons>poolBefore,true,"round arcs add strips beyond two full square rectangles")
+local roundPool=#state.slots[1].buttons
 for index=1,2 do assigned(card,state.slots[index],actions[index]) end
 ns.db.controlStyle="buttons"
 eq(D:Configure(card),true)
-eq(state.slots[1].geometry.outer,76)
+eq(state.slots[1].geometry.outer,65)
 eq(first(state.slots[1]),firstBefore)
-eq(#state.slots[1].buttons,poolBefore,"returning to square style does not leak frames")
+eq(#state.slots[1].buttons,roundPool,"returning to square style reuses and disarms extra strips")
+eq(#state.slots[1].geometry.rects,2,"full L uses two complete clickable arms")
+eq(state.slots[1].icon.width,65,"spell artwork fills full L bounds")
+eq(state.slots[1].icon.height,63)
+eq(state.slots[1].iconMask.texture,state.slots[1].geometry.textureBase.."-fill.tga","spell artwork uses L mask")
+eq(state.slots[1].activeIcon.width,65,"native active artwork uses same full L")
 for index=1,2 do assigned(card,state.slots[index],actions[index]) end
 
 ui.combat=true
@@ -526,7 +531,7 @@ for previewIndex=1,4 do
     ns.db.controlStyle="quadrants"
     eq(D:Configure(preview),true)
     eq(first(preview.cleansePreview.slots[1]),previewFirst)
-    eq(#preview.cleansePreview.slots[1].buttons,countBefore)
+    eq(#preview.cleansePreview.slots[1].buttons>countBefore,true,"round preview adds arc strips to its pool")
     for _,slot in ipairs(preview.cleansePreview.slots) do
         for index,button in ipairs(slot.buttons) do
             eq(button.shown,index<=#slot.geometry.rects,"preview hides surplus strip pool on style change")

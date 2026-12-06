@@ -9,6 +9,23 @@ local STEP, EPSILON, PADDING = 2, 0.05, 4
 local RAD = math.pi / 180
 local ROOT = "Interface\\AddOns\\WowfPartyFrames\\Media\\cleanse-"
 
+-- Coordinates are relative to the 82px portrait center, y increasing down.
+-- Two actions retain the FULL approved Ls (65x63, 20px arms), with 4px gaps.
+local function squareRects(count, index)
+    if count == 2 then
+        if index == 1 then return {{0,-65,65,20},{45,-45,20,43}},55,-55 end
+        return {{45,2,20,43},{0,45,65,20}},55,55
+    elseif count == 3 then
+        if index == 1 then return {{0,-65,65,20},{45,-45,20,23}},55,-55 end
+        if index == 2 then return {{45,-18,20,36}},55,0 end
+        return {{45,22,20,23},{0,45,65,20}},55,55
+    end
+    if index == 1 then return {{0,-65,65,20}},32.5,-55 end
+    if index == 2 then return {{45,-41,20,39}},55,-21.5 end
+    if index == 3 then return {{45,2,20,39}},55,21.5 end
+    return {{0,45,65,20}},32.5,55
+end
+
 function Geometry:Get(style, index, count)
     style = style == "quadrants" and "quadrants" or "buttons"
     count = math.max(1, math.min(4, math.floor(tonumber(count) or 1)))
@@ -17,6 +34,20 @@ function Geometry:Get(style, index, count)
     local segments = math.max(2, count)
     local key = style .. "-" .. segments .. "-" .. index
     if cache[key] then return cache[key] end
+    if style == "buttons" then
+        local rectangles, iconX, iconY = squareRects(segments,index)
+        local result={shape="square",inner=45,outer=65,iconX=iconX,iconY=iconY,
+            iconSize=18,rects={},artSize=138,artOffset=-69,textureBase=ROOT..key}
+        local left,top,right,bottom=100,100,-100,-100
+        for _,r in ipairs(rectangles) do
+            result.rects[#result.rects+1]={x=r[1],y=r[2],width=r[3],height=r[4]}
+            left=math.min(left,r[1]);top=math.min(top,r[2])
+            right=math.max(right,r[1]+r[3]);bottom=math.max(bottom,r[2]+r[4])
+        end
+        result.imageRect={x=left,y=top,width=right-left,height=bottom-top}
+        cache[key]=result
+        return result
+    end
     local inner = style == "quadrants" and 44 or 56
     local outer = inner + 20
     local first = -90 + (index - 1) * 180 / segments + 2

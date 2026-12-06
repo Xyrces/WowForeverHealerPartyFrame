@@ -121,7 +121,7 @@ ns.Profiles:GetPreset(tank).buffs = { [2]=1243, [5]=1243, [8]=1243 }
 ns.Settings.presetID = tank
 local panel = ns.Settings:Create()
 equal(panel.width, 340, "compact panel width")
-equal(panel.height, 477, "one buff row plus linked history settings fits panel")
+equal(panel.height, 509, "one buff row plus linked history settings fits panel")
 equal(ns.Settings.buffSlots[2].point[2], 17)
 equal(ns.Settings.buffSlots[5].point[2], 95)
 equal(ns.Settings.buffSlots[8].point[2], 173)
@@ -130,15 +130,15 @@ equal(ns.Settings.buffSlots[8].index, 8, "visual compression preserves saved ind
 equal(ns.Settings.buffSlots[3]:IsShown(), false)
 ns.Profiles:GetPreset(tank).buffs[4] = 1243
 ns.Settings:Refresh()
-equal(panel.height, 553, "fifth visible slot creates second row")
+equal(panel.height, 585, "fifth visible slot creates second row")
 equal(ns.Settings.buffSlots[1].point[3], -335, "add slot wraps into next row")
 ns.Profiles:GetPreset(tank).buffs[5] = nil
 ns.Settings:Refresh()
-equal(panel.height, 477, "clearing slot removes unused row")
+equal(panel.height, 509, "clearing slot removes unused row")
 equal(ns.Settings.buffSlots[8].point[2], 173, "remaining configured slots compact after clear")
 ns.Settings:SelectPreset(caster)
 ns.Settings:Refresh()
-equal(panel.height, 477)
+equal(panel.height, 509)
 equal(ns.Settings.buffSlots[1]:IsShown(), true)
 equal(ns.Settings.buffSlots[1].point[2], 17)
 equal(ns.Settings.buffSlots[8]:IsShown(), false)
@@ -259,4 +259,36 @@ combat = false
 equal(ns.Settings:SetControlStyle("unsupported"), false)
 equal(ns.Settings:SetControlStyle("buttons"), true)
 equal(ns.Profiles.db.controlStyle, "buttons")
+-- Preview choices use the renderer API, retain labels, and reject combat changes.
+local previewCalls = 0
+ns.HoverPrediction = { SetStyle = function(_, style)
+    previewCalls = previewCalls + 1
+    if style ~= "healthbar" and style ~= "strip" and style ~= "replace" then return false, "Invalid preview style." end
+    ns.Profiles.db.hoverPreviewStyle = style
+    return true
+end }
+equal(panel.previewSelector.title:GetText(), "Inside health bar")
+equal(panel.styleButtons.buttons.title:GetText(), "Buttons")
+equal(panel.styleButtons.quadrants.title:GetText(), "Quadrants")
+for _, entry in ipairs({{"strip", "High-contrast strip"}, {"replace", "Replace history on hover"}, {"healthbar", "Inside health bar"}}) do
+    panel.previewSelector:GetScript("OnClick")()
+    equal(panel.previewMenu:IsShown(), true)
+    panel.previewOptions[entry[1]]:GetScript("OnClick")()
+    equal(panel.previewMenu:IsShown(), false)
+    equal(ns.Profiles.db.hoverPreviewStyle, entry[1])
+    equal(panel.previewSelector.title:GetText(), entry[2])
+    equal(panel.previewOptions[entry[1]].check:IsShown(), true)
+end
+panel.previewSelector:GetScript("OnClick")()
+panel.previewSelector:GetScript("OnClick")()
+equal(panel.previewMenu:IsShown(), false, "selector toggles menu closed")
+local previewBefore = previewCalls
+combat = true
+panel.previewOptions.strip:GetScript("OnClick")()
+equal(previewCalls, previewBefore, "stale menu cannot call renderer in combat")
+equal(ns.Profiles.db.hoverPreviewStyle, "healthbar")
+equal(panel.note:GetText(), "Change healing preview after combat ends.")
+combat = false
+equal(ns.Settings:SetHoverPreviewStyle("unsupported"), false)
+equal(panel.note:GetText(), "Invalid preview style.")
 print("settings_spec: " .. checks .. " checks passed")

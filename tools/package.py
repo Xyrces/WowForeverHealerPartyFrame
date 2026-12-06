@@ -55,9 +55,10 @@ def build():
         for index in range(1, count + 1)
         for layer in ("fill", "rim", "glow")
     }
+    assets.add("Media/portrait-square-rim.tga")
     actual_assets = {p.relative_to(ADDON).as_posix() for p in (ADDON / "Media").glob("*.tga")}
     if actual_assets != assets:
-        raise ValueError("Radial artwork does not match its package manifest")
+        raise ValueError("Frame artwork does not match its package manifest")
     for name in sorted(assets):
         source = ADDON.joinpath(*PurePosixPath(name).parts).resolve()
         if not source.is_relative_to(ADDON.resolve()):

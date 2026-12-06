@@ -136,6 +136,14 @@ equal(preview.cards[1].heals[1].spellID,2052,"release returns to settings previe
 assert(ns.Settings:SetControlStyle("quadrants"))
 equal(ns.db.controlStyle,"quadrants")
 equal(preview.cards[1].heals[1].spellID,2052,"style preserves selected spell layer")
+for _, style in ipairs({"buttons","quadrants"}) do
+    assert(ns.Settings:SetControlStyle(style))
+    for _,card in ipairs(preview.cards) do
+        equal(card.partyStatus.threat.maskAttached,style=="quadrants","preview warnings follow portrait style")
+        equal(card.partyStatus.low.maskAttached,style=="quadrants")
+        equal(card.previewPortraitStyle,style,"sample artwork follows the live style selector")
+    end
+end
 showPets=false
 state.emit("CVAR_UPDATE","showPartyPets","0")
 for _,card in ipairs(preview.cards) do

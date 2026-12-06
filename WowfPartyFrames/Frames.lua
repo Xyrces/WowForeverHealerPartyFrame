@@ -98,7 +98,10 @@ local function updateMemberTooltip(self)
         GameTooltip:AddLine("Health bar: incoming heals extend the fill; shields use a light pattern; healing absorption covers health. Edge glows indicate overflow.", 0.75, 0.9, 0.9, true)
     end
     if self.healthHistory and self.healthHistory.supported then
-        GameTooltip:AddLine(string.format("During combat, above health: %g seconds of HP history. Newest at the bottom; colors show health remaining. Healing hover previews cover the bottom two rows.", ns.HealthHistory and ns.HealthHistory:GetWindowSeconds() or 3), 0.75, 0.9, 0.9, true)
+        GameTooltip:AddLine(string.format("During combat, above health: %g seconds of HP history. Newest at the bottom; colors show health remaining.", ns.HealthHistory and ns.HealthHistory:GetWindowSeconds() or 3), 0.75, 0.9, 0.9, true)
+    end
+    if self.hoverPrediction and self.hoverPrediction.supported then
+        GameTooltip:AddLine("Healing preview: " .. ns.HoverPrediction:GetStyleLabel() .. ". Cyan shows healing; patterned violet shows shields.", 0.75, 0.9, 0.9, true)
     end
     showTooltip(self)
     if ns.AuraDetails then ns.AuraDetails:Show(self,unit) end
@@ -351,7 +354,7 @@ function Frames:LayoutCards(count)
     local round = ns.db and ns.db.controlStyle == "quadrants"
     local geometry = count > 0 and ns.CleanseGeometry
         and ns.CleanseGeometry:Get(round and "quadrants" or "buttons", 1, count)
-    local outer = geometry and geometry.outer or count > 0 and (round and 64 or 76) or 0
+    local outer = geometry and geometry.outer or count > 0 and (round and 64 or 65) or 0
     local pitch = outer > 0 and outer * 2 + 24 or L.pitch
     local topPadding = outer > 0 and outer - L.portrait / 2 + 4 or 0
     if ns.PartyPresence or ns.PartyStatus then topPadding=math.max(topPadding,20) end
@@ -651,9 +654,13 @@ local function paintResources(card, unit)
     else card.name:SetText(UnitName(unit)) end
     -- Honor the native portrait-replacement preference without initializing a
     -- second unit frame or registering native events on our protected card.
+    -- Removing our texture mask alone does not disable the native circular
+    -- portrait crop. Forever exposes this flag on both the helper and fallback.
+    local disablePortraitMask = card.controlStyle == "buttons"
     local portraitUpdated=type(UnitFramePortrait_Update)=="function"
-        and pcall(UnitFramePortrait_Update,{unit=unit,portrait=card.portrait})
-    if not portraitUpdated then SetPortraitTexture(card.portrait, unit) end
+        and pcall(UnitFramePortrait_Update,{unit=unit,portrait=card.portrait,
+            disablePortraitMask=disablePortraitMask})
+    if not portraitUpdated then SetPortraitTexture(card.portrait, unit, disablePortraitMask) end
 end
 
 local function paintAuras(card, unit)
@@ -714,6 +721,14 @@ end
 function Frames:RefreshPreviewCard(card)
     local sample=card.previewSample
     if not card.previewIndex or not sample then return end
+    local style=card.controlStyle or "buttons"
+    if card.previewPortraitStyle~=style then
+        card.portrait:SetTexture(style=="quadrants" and "Interface\\TargetingFrame\\UI-Classes-Circles"
+            or "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
+        local coords=CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[sample.classToken]
+        if coords then card.portrait:SetTexCoord(unpack(coords)) end
+        card.previewPortraitStyle=style
+    end
     local info=ns.PreviewData:GetInfo(sample,card.presetID)
     card.previewInfo=info
     card.name:SetText(info.displayName)
@@ -917,9 +932,6 @@ function Frames:TogglePreview()
         card:SetScript("OnLeave",leaveMemberTooltip)
         local color = colorFor(sample.classToken)
         card.name:SetTextColor(color.r, color.g, color.b)
-        card.portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-        local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[sample.classToken]
-        if coords then card.portrait:SetTexCoord(unpack(coords)) end
         card.previewHealthMax,card.previewHealth = sample.healthMax,sample.health
         if ns.HealthHistory then ns.HealthHistory:Preview(card, sample.health, sample.healthMax) end
         if ns.HealthPrediction then ns.HealthPrediction:Preview(card, sample) end

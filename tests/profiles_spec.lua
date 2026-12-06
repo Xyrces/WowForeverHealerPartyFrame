@@ -151,4 +151,16 @@ eq(P:GetPreset("default").healLayers.shift[5],nil,"extra layer slots removed")
 eq(P:GetPreset("default").healLayers.alt,nil,"unsupported layer removed")
 eq(type(P:GetPreset("default").healLayers.ctrlshift),"table","malformed layer rebuilt empty")
 eq(P:GetSpell("default","heals",1,"ctrlshift"),nil)
+-- Missing and malformed styles migrate independently of spells and history.
+for _, value in ipairs({false, 42, {}, "unknown", secret}) do
+    local db = P:Init({version=3, hoverPreviewStyle=value, historySampleInterval=0.5,
+        presets={default={name="Default", heals={2052}, buffs={1243}}}})
+    eq(db.hoverPreviewStyle,"healthbar")
+    eq(db.historySampleInterval,0.5)
+    eq(P:GetSpell("default","heals",1),2052)
+end
+eq(P:Init({}).hoverPreviewStyle,"healthbar")
+for _, value in ipairs({"healthbar","strip","replace"}) do
+    eq(P:Init({hoverPreviewStyle=value}).hoverPreviewStyle,value,"saved preview choice survives reload")
+end
 print("profiles_spec: " .. checks .. " checks passed")
